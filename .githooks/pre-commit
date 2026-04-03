@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+
+echo "Running pre-commit checks..."
+
+# Check PHP syntax
+FILES=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.php$')
+
+if [ -n "$FILES" ]; then
+    echo "Checking PHP syntax..."
+
+    for file in $FILES; do
+        docker compose exec -T php php -l "$file"
+        if [ $? -ne 0 ]; then
+            echo "PHP syntax error detected in $file"
+            exit 1
+        fi
+    done
+fi
+
+# Validate docker compose
+echo "Validating docker-compose.yml..."
+docker compose config > /dev/null
+
+if [ $? -ne 0 ]; then
+    echo "docker-compose.yml contains errors"
+    exit 1
+fi
+
+echo "Pre-commit checks passed."
+exit 0

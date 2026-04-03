@@ -1,0 +1,113 @@
+services:
+
+  nginx:
+    image: nginx:1.24-alpine
+    container_name: nidol-nginx
+    ports:
+      - "80:80"
+    volumes:
+      - moodlecore:/var/www/html
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf
+    depends_on:
+      - php
+    networks:
+      - nidol-net
+
+  php:
+    build:
+      context: ./docker/php
+    image: nidol-lms-php
+    container_name: nidol-php
+    volumes:
+      - moodlecore:/var/www/html
+      - moodledata:/var/moodledata
+      - ./moodle:/tmp/moodle:ro
+    env_file:
+      - .env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - nidol-net
+      
+  nextjs:
+    build:
+      context: ./docker/nextjs
+    image: nidol-nextjs
+    container_name: nidol-nextjs
+    working_dir: /app
+    env_file:
+      - .env
+    volumes:
+      - nextjs_app:/app              
+      - ./docker/nextjs/entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - nidol-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 6
+      start_period: 90s
+
+  postgres:
+    image: postgres:14
+    container_name: nidol-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MOODLE_DB_NAME}
+      POSTGRES_USER: ${MOODLE_DB_USER}
+      POSTGRES_PASSWORD: ${MOODLE_DB_PASS}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - nidol-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MOODLE_DB_USER}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: nidol-redis
+    networks:
+      - nidol-net
+
+  cron:
+    build:
+      context: ./docker/php
+    container_name: nidol-cron
+    depends_on:
+      - php
+      - postgres
+      - redis
+    volumes:
+      - moodlecore:/var/www/html
+      - moodledata:/var/moodledata
+    entrypoint: >
+      sh -c "while true; do
+      php /var/www/html/admin/cli/cron.php;
+      sleep 60;
+      done"
+    networks:
+      - nidol-net
+
+
+volumes:
+  pgdata:
+  moodledata:
+  moodlecore:
+  nextjs_app: 
+
+networks:
+  nidol-net:
+    driver: bridge

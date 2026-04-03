@@ -1,0 +1,24 @@
+{
+    "$schema": "https://raw.githubusercontent.com/devcontainers/spec/main/schemas/devContainer.schema.json",
+    "name": "NIDOL LMS Dev Environment",
+    "dockerComposeFile": "../docker-compose.yml",
+    "service": "php",
+    "workspaceFolder": "/var/www/html",
+    "shutdownAction": "stopCompose",
+  
+    "customizations": {
+      "vscode": {
+        "extensions": [
+          "bmewburn.vscode-intelephense-client",
+          "xdebug.php-debug",
+          "ms-azuretools.vscode-docker",
+          "eamodio.gitlens",
+          "EditorConfig.EditorConfig"
+        ]
+      }
+    },
+  
+    "settings": {
+      "php.validate.executablePath": "/usr/local/bin/php"
+    }
+  }
